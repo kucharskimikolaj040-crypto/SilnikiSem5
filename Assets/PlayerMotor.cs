@@ -1,8 +1,7 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Serialization;
-using static UnityEngine.Rendering.DebugUI;
+
+
 
 public class PlayerMotor : MonoBehaviour
 {
@@ -10,15 +9,22 @@ public class PlayerMotor : MonoBehaviour
     public float jumpForce = 10.0f;
     public float stoppingPoint = 0.1f;
     public float stoppingForce = 10;
+    public int maxJump = 1;
+    public float maxSpeedX = 10;
+
     private Vector2 _direction;
     private Rigidbody2D _rigidbody2D;
-    public int maxJump = 1;
+    private PlayerGravity _gravity;
     private int _currentJump;
-    public float maxSpeedX = 10;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+
+    private Vector2 Down => _gravity !=null ? _gravity.Down : Vector2.down;
+
+    private Vector2 Along => new Vector2(-Down.y, Down.x);
+
     void Start()
     {
         _rigidbody2D = GetComponent<Rigidbody2D>();
+        _gravity = GetComponent<PlayerGravity>();
     }
 
     private void FixedUpdate()
@@ -26,42 +32,38 @@ public class PlayerMotor : MonoBehaviour
         MovePlayer();
         LimitMaxSpeed();
     }
-    
+
     private void LimitMaxSpeed()
     {
-        //Limit max speed
-        if (_rigidbody2D.linearVelocityX >= maxSpeedX)
-        {
-            _rigidbody2D.linearVelocityX = maxSpeedX;
-        }
-        else if (_rigidbody2D.linearVelocityX <= -maxSpeedX)
-        {
-            _rigidbody2D.linearVelocityX = -maxSpeedX;
-        }
+        Vector2 along = Along;
+        float speed = Vector2.Dot(_rigidbody2D.linearVelocity, along);
+        float limited = Mathf.Clamp(speed, -maxSpeedX, maxSpeedX);
+        _rigidbody2D.linearVelocity += along * (limited -speed);
     }
 
     private void MovePlayer()
     {
-        //accelerate if pressing button
-        if (_direction.x != 0)
+        Vector2 along = Along;
+        float input = Vector2.Dot(_direction, along);
+        float speed = Vector2.Dot(_rigidbody2D.linearVelocity, along);
+
+        if (input != 0)
         {
-            _rigidbody2D.AddForce(new Vector2(_direction.x * acceleration, 0));
+            _rigidbody2D.AddForce(along * input * acceleration);
         }
-        //if not accelerating start slowing down
-        else if (_rigidbody2D.linearVelocityX != 0)
+        else if (speed != 0)
         {
-            //if almost stopped, force stop
-            if (_rigidbody2D.linearVelocityX < stoppingPoint && _rigidbody2D.linearVelocityX > -stoppingPoint)
+            if (Mathf.Abs(speed) < stoppingPoint)
             {
-                _rigidbody2D.linearVelocity = new Vector2(0.0f, _rigidbody2D.linearVelocityY);
+                _rigidbody2D.linearVelocity -= along * speed;
             }
-            //add stopping force
             else
             {
-                _rigidbody2D.AddForce(new Vector2(-_rigidbody2D.linearVelocityX * stoppingForce, 0));
+                _rigidbody2D.AddForce(-along * speed * stoppingForce);
             }
         }
     }
+
 
     void OnMove(InputValue value)
     {
@@ -70,9 +72,9 @@ public class PlayerMotor : MonoBehaviour
 
     void OnJump()
     {
-        if (_currentJump < maxJump)
+        if(_currentJump < maxJump)
         {
-            _rigidbody2D.AddForce(Vector2.up * jumpForce, ForceMode2D.Impulse);
+            _rigidbody2D.AddForce(-Down * jumpForce, ForceMode2D.Impulse);
             ++_currentJump;
         }
     }
@@ -81,4 +83,10 @@ public class PlayerMotor : MonoBehaviour
     {
         _currentJump = 0;
     }
+     
+
+
+
+
+
 }
